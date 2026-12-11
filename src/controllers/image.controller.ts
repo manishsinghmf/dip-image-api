@@ -1,13 +1,13 @@
 
 import type { Request, Response, NextFunction } from "express";
-import { unlink } from "node:fs/promises";
-import path from "node:path";
+
+import { uploadImage as uploadImageService } from "../services/image.service.js";
 import prisma from "../config/prisma.js";
 
 export async function uploadImage(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   try {
     if (!req.file) {
@@ -17,35 +17,18 @@ export async function uploadImage(
       });
     }
 
-    const file = req.file;
+    const imageJob = await uploadImageService(req.file);
 
-    const originalRustfsKey = `originals/${file.filename}`;
-
-    try {
-      const imageJob = await prisma.imageJob.create({
-        data: {
-          originalFilename: file.originalname,
-          originalRustfsKey,
-          mimeType: file.mimetype,
-          sizeBytes: file.size,
-        },
-      });
-
-      return res.status(201).json({
-        success: true,
-        message: "Image uploaded successfully",
-        data: {
-          id: imageJob.id,
-          originalFilename: imageJob.originalFilename,
-          status: imageJob.status,
-          createdAt: imageJob.createdAt,
-        },
-      });
-    } catch (error) {
-      // Remove the uploaded file if database insertion fails.
-      await unlink(file.path).catch(() => undefined);
-      throw error;
-    }
+    return res.status(201).json({
+      success: true,
+      message: "Image uploaded successfully",
+      data: {
+        id: imageJob.id,
+        originalFilename: imageJob.originalFilename,
+        status: imageJob.status,
+        createdAt: imageJob.createdAt,
+      },
+    });
   } catch (error) {
     next(error);
   }
